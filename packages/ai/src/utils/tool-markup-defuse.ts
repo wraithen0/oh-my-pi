@@ -5,7 +5,8 @@
  * grammar, an edit payload header, a reasoning tag) would hand the model a
  * call, or a way to hide its reply, that it only has to repeat. So on the wire
  * copy of a request each such opener, as the scanners declare them
- * (`DialectDefinition.markup` and siblings), gets a zero-width space, and one
+ * (`DialectDefinition.markup` and siblings), gets a zero-width space, as does
+ * what a DeepSeek prompt is delimited by (`DEEPSEEK_PROMPT_MARKUP`), and one
  * is taken back out of what the model copies into call arguments and visible
  * text. Stored history is never touched.
  *
@@ -20,7 +21,12 @@
  */
 
 import type { Dialect } from "@oh-my-pi/pi-catalog/identity";
-import { DEEPSEEK_ENCODER_MARKUP, DEEPSEEK_MARKUP, DEEPSEEK_MOVED_MARKUP } from "../dialect/deepseek";
+import {
+	DEEPSEEK_ENCODER_MARKUP,
+	DEEPSEEK_MARKUP,
+	DEEPSEEK_MOVED_MARKUP,
+	DEEPSEEK_PROMPT_MARKUP,
+} from "../dialect/deepseek";
 import { getDialectDefinition } from "../dialect/factory";
 import type { MarkupOpener } from "../dialect/markup";
 import { QWEN_XML_MARKUP } from "../dialect/qwen-xml";
@@ -146,7 +152,7 @@ function defusersFor(
 			...(dialect ? getDialectDefinition(dialect).markup : []),
 			...(pattern ? patternMarkup(pattern) : []),
 			...(reasoning ? THINKING_MARKUP : []),
-			...(encoder ? DEEPSEEK_ENCODER_MARKUP : []),
+			...(encoder ? DEEPSEEK_PROMPT_MARKUP : []),
 		];
 		const callsAreText = dialect !== undefined || grammar?.runs === true;
 		const moved = pattern === "dsml" || encoder ? DEEPSEEK_MOVED_MARKUP : [];
