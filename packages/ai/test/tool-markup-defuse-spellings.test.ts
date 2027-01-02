@@ -105,11 +105,11 @@ describe("defusing beyond the canonical spelling", () => {
 	} as ModelSpec<"openai-completions">) as Model<Api>;
 
 	/** The request as sent for a file holding `page`, and a `write` of what the model was shown. */
-	async function throughTheWire(page: string) {
+	async function throughTheWire(page: string, model: Model<Api> = host) {
 		let wire: Context | undefined;
 		let shown = "";
 		const reply = withDefusedToolMarkup(
-			host,
+			model,
 			{ systemPrompt: [`Project notes:\n${page}`], messages: [toolResult(page)] },
 			sent => {
 				wire = sent;
@@ -129,6 +129,40 @@ describe("defusing beyond the canonical spelling", () => {
 		);
 		return { system: wire?.systemPrompt?.[0] ?? "", shown, written };
 	}
+
+	it.each([
+		"</tool_result>",
+		"<tool_result>",
+		"</think>",
+		"<think>",
+		"<dsml:",
+		"</dsml:",
+		"<|EOT|>",
+		"<|place_holder_mm_span_0050|>",
+		"<｜User｜>",
+		"<｜latest_reminder｜>",
+		"｜DSML｜",
+		"<｜/box｜>",
+		"<｜/table>｜",
+	])("breaks DeepSeek's prompt token %s in a file and returns a copy byte-exact", async token => {
+		const native = buildModel({
+			id: "deepseek/deepseek-v4.1-flash",
+			name: "deepseek-v4.1-flash",
+			api: "openai-completions",
+			provider: "stencil",
+			baseUrl: "https://cloud.stencil.so/v1",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128_000,
+			maxTokens: 8_192,
+		} as ModelSpec<"openai-completions">) as Model<Api>;
+		const page = `before\n${token}\n\nafter`;
+		const { system, shown, written } = await throughTheWire(page, native);
+		expect(shown).not.toContain(token);
+		expect(system).not.toContain(token);
+		expect(written).toEqual([page]);
+	});
 
 	// Seen live on DeepSeek's own API: copying `<\u200b｜User｜>`, the model writes the space behind the bar.
 	it("restores a template token whose zero-width space the model moved behind the bar", () => {
